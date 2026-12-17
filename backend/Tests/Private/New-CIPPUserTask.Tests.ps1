@@ -212,6 +212,17 @@ Describe 'New-CIPPUserTask' {
 
             Should -Invoke Add-CIPPScheduledTask -Times 0 -Exactly
         }
+
+        It 'reports no skipped mailbox when only shared calendars are requested' {
+            # An API caller can send sharedCalendars with no sharedMailboxes key at all.
+            $UserObj = New-TestUserObj -SharedCalendars @(
+                [pscustomobject]@{ label = 'Facility'; value = 'facility@contoso.com' }
+            )
+
+            $Result = New-CIPPUserTask -UserObj $UserObj
+
+            $Result.Results | Where-Object { $_ -like 'Skipped*' } | Should -BeNullOrEmpty
+        }
     }
 
     Context 'Shared mailbox onboarding' {
@@ -309,6 +320,16 @@ Describe 'New-CIPPUserTask' {
 
             Should -Invoke Add-CIPPScheduledTask -Times 0 -Exactly
             $Result.Results | Should -Contain 'Skipped mailbox access to CEO: it is not a shared mailbox in this tenant.'
+        }
+
+        It 'reports no skipped calendar when only shared mailboxes are requested' {
+            $UserObj = New-TestUserObj -SharedMailboxes @(
+                [pscustomobject]@{ label = 'Facility'; value = 'facility@contoso.com' }
+            )
+
+            $Result = New-CIPPUserTask -UserObj $UserObj
+
+            $Result.Results | Where-Object { $_ -like 'Skipped*' } | Should -BeNullOrEmpty
         }
 
         It 'schedules calendar and mailbox access side by side from a single lookup' {

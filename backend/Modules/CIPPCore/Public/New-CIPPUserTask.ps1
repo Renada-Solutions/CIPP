@@ -179,7 +179,7 @@ function New-CIPPUserTask {
             $SharedAccessGrants = [System.Collections.Generic.List[object]]::new()
 
             $CalendarPermission = if ($UserObj.sharedCalendarPermission.value) { $UserObj.sharedCalendarPermission.value } elseif ($UserObj.sharedCalendarPermission) { $UserObj.sharedCalendarPermission } else { 'Editor' }
-            foreach ($Calendar in @($UserObj.sharedCalendars)) {
+            foreach ($Calendar in @($UserObj.sharedCalendars | Where-Object { $_ })) {
                 $CalendarId = if ($Calendar.value) { $Calendar.value } else { $Calendar }
                 $CalendarLabel = if ($Calendar.label) { $Calendar.label } else { $CalendarId }
                 $SharedAccessGrants.Add([PSCustomObject]@{
@@ -211,7 +211,7 @@ function New-CIPPUserTask {
             if ($MailboxPermissions -contains 'FullAccessNoAutoMap') {
                 $MailboxPermissions = @($MailboxPermissions | Where-Object { $_ -ne 'FullAccess' })
             }
-            foreach ($Mailbox in @($UserObj.sharedMailboxes)) {
+            foreach ($Mailbox in @($UserObj.sharedMailboxes | Where-Object { $_ })) {
                 $MailboxId = if ($Mailbox.value) { $Mailbox.value } else { $Mailbox }
                 $MailboxLabel = if ($Mailbox.label) { $Mailbox.label } else { $MailboxId }
                 foreach ($MailboxPermission in $MailboxPermissions) {
