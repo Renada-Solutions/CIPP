@@ -13,6 +13,10 @@ BeforeAll {
         param([Parameter(ValueFromPipeline = $true)]$InputObject, [string[]]$TenantProperty)
         process { if ($null -eq $script:TenantAccess -or $script:TenantAccess -contains $InputObject.($TenantProperty[0])) { $InputObject } }
     }
+    function Get-Tenants {
+        param($TenantFilter)
+        @($script:Tenants).Where({ $_ -and $TenantFilter -in @($_.customerId, $_.defaultDomainName, $_.initialDomainName) })
+    }
     $UsersPath = Join-Path $RepoRoot 'Modules/CIPPHTTP/Public/Entrypoints/HTTP Functions/Identity/Administration/Users'
     . (Join-Path $UsersPath 'Invoke-ListJITAdminTemplates.ps1')
     . (Join-Path $UsersPath 'Invoke-ListNewUserDefaults.ps1')
@@ -52,5 +56,44 @@ Describe '<Endpoint> tenant scope' -ForEach @(
     It 'lists every template for an unrestricted caller' {
         $script:TenantAccess = $null
         Get-TemplateNames $Endpoint @{} | Should -Be @('mine', 'shared', 'theirs')
+    }
+}
+
+Describe 'Invoke-ListNewUserDefaults tenant identifiers' {
+    BeforeEach {
+        $script:Rows = @(
+            New-TemplateRow 'shared' 'AllTenants'
+            New-TemplateRow 'byDomain' 'contoso.com'
+            New-TemplateRow 'byId' '11111111-1111-1111-1111-111111111111'
+            New-TemplateRow 'theirs' 'fabrikam.onmicrosoft.com'
+        )
+        $script:TenantAccess = $null
+        $script:Tenants = @(
+            [pscustomobject]@{
+                customerId        = '11111111-1111-1111-1111-111111111111'
+                defaultDomainName = 'contoso.com'
+                initialDomainName = 'contoso.onmicrosoft.com'
+            }
+        )
+    }
+
+    AfterEach {
+        $script:Tenants = @()
+    }
+
+    It 'lists a tenant''s templates when asked by <Name>' -ForEach @(
+        @{ Name = 'tenant id'; TenantFilter = '11111111-1111-1111-1111-111111111111' }
+        @{ Name = 'default domain'; TenantFilter = 'contoso.com' }
+        @{ Name = 'initial domain'; TenantFilter = 'contoso.onmicrosoft.com' }
+    ) {
+        Get-TemplateNames 'Invoke-ListNewUserDefaults' @{ TenantFilter = $TenantFilter } | Should -Be @('byDomain', 'byId', 'shared')
+    }
+
+    It 'leaves out all-tenant templates when includeAllTenants is false' {
+        Get-TemplateNames 'Invoke-ListNewUserDefaults' @{ TenantFilter = '11111111-1111-1111-1111-111111111111'; includeAllTenants = $false } | Should -Be @('byDomain', 'byId')
+    }
+
+    It 'filters on the value as given when the tenant cannot be resolved' {
+        Get-TemplateNames 'Invoke-ListNewUserDefaults' @{ TenantFilter = 'fabrikam.onmicrosoft.com' } | Should -Be @('shared', 'theirs')
     }
 }

@@ -54,12 +54,21 @@ function Invoke-ListNewUserDefaults {
             $Templates = $Templates | Where-Object -Property tenantFilter -eq 'AllTenants'
         } else {
             # When requesting a specific tenant
+            # Templates are stored against whichever tenant identifier the caller supplied - customerId,
+            # default domain, or the initial .onmicrosoft.com domain - so resolve the tenant and match
+            # any of them. (Get-Tenants itself accepts all three as -TenantFilter.)
+            $TenantObject = Get-Tenants -TenantFilter $TenantFilter | Select-Object -First 1
+            $TenantIdentifiers = @($TenantObject.defaultDomainName, $TenantObject.initialDomainName, $TenantObject.customerId) | Where-Object { $_ } | Select-Object -Unique
+            if (-not $TenantIdentifiers) {
+                # Tenant could not be resolved. Fall back to the raw value so we still filter on it.
+                $TenantIdentifiers = @($TenantFilter)
+            }
             if ($IncludeAllTenants) {
                 # Include both tenant-specific and AllTenants templates
-                $Templates = $Templates | Where-Object { $_.tenantFilter -eq $TenantFilter -or $_.tenantFilter -eq 'AllTenants' }
+                $Templates = $Templates | Where-Object { $_.tenantFilter -in $TenantIdentifiers -or $_.tenantFilter -eq 'AllTenants' }
             } else {
                 # Return only tenant-specific templates (exclude AllTenants)
-                $Templates = $Templates | Where-Object -Property tenantFilter -eq $TenantFilter
+                $Templates = $Templates | Where-Object { $_.tenantFilter -in $TenantIdentifiers }
             }
         }
     }
